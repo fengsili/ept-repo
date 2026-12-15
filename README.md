@@ -57,8 +57,8 @@ ept-repo <src-dir> <out-dir> [--split-arch] [--layout=split|flat] [--incremental
 
 环境变量（默认值）：`REPO_BASE`(http://localhost:8080) `EOP_BUILD`(eop-build)
 `ARCHES`(x86_64) `CHANNELS`(stable) `COMPONENTS`(main) `DEFAULT_COMPONENT` `ORIGIN`
-`LABEL` `VERSION` `NO_BYHASH` `INDEX_FORMAT`(deb822|json) `NO_XZ` `SIGNING_GNUPGHOME`
-`SIGN_PASSPHRASE` `SIGN_UID` `SIGN_KEY_ALGO`。
+`LABEL` `VERSION` `NO_BYHASH` `INDEX_FORMAT`(deb822|json) `NO_XZ` `NO_ZST`
+`SIGNING_GNUPGHOME` `SIGN_PASSPHRASE` `SIGN_UID` `SIGN_KEY_ALGO`。
 
 - 索引双写：`Packages`（deb822，给 apt）+ `Packages.json`（给现有 ept）。`INDEX_FORMAT=json`
   可切回「Packages 为 JSON、deb822 另存 `.deb822`」的旧兼容布局。
@@ -85,6 +85,21 @@ npm run conform # 与旧 Python 参考逐值对拍（需 python3）
 
 ## 兼容性
 
-- apt：`Packages` 为 deb822，`Release` 含 MD5Sum/SHA1/SHA256 与每-arch `Release`、支持 `.gz`/`.xz`/by-hash。
+- apt：`Packages`/`Sources`/`Contents-<arch>` 为 deb822 文本，`Release` 含 MD5Sum/SHA1/SHA256 与每-arch
+  `Release`、支持 `.gz`/`.xz`/`.zst` 与 by-hash；per-component 的 `i18n/Translation-<lang>`、
+  `cnf/Commands-<arch>`、`dep11/Components-<arch>.yml.gz` 均按 apt 的标准布局生成。
   （注意：架构名为 `x86_64`/`aarch64`，用 apt 验证时需 `-o APT::Architecture=x86_64`。）
 - ept（本仓库 C 客户端）：读 `Packages.json`。
+
+> i18n 与 Contents 的位置相对旧版有变化：`Translation-<lang>` 现置于 `<component>/i18n/`（Debian
+> 布局，apt 取得到）；旧版放在套件根、且为 ept 私有 JSON。套件根 `Contents-<arch>` 仍保留（ept
+> 读这里），另按 `--split-arch` 的每棵树生成。dep11 为**空目录占位**（见下）。
+
+## 已知限制
+
+- **dep11（AppStream）为空**：这些包没有 AppStream 元数据，生成的是**仅含合法 DEP-11 头的空目录**
+  （`File: DEP-11` / `Version`，无任何 Component 条目），只为让 apt 的 DEP-11 索引目标能解析、
+  不报 404，不冒充软件元数据。
+- **cnf 命令来源于包的文件清单**：`Commands-<arch>` 只收录包自身 `files`/`files-<arch>` 中位于
+  `usr/bin`、`usr/sbin`、`bin`、`sbin` 下**且带可执行位**的文件 basename；无文件清单时该包不出现在
+  cnf 中（文件仍为合法结构）。

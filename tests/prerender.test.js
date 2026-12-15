@@ -54,6 +54,13 @@ function xzFile(file) {
     return null; // xz may be unavailable in a minimal checker
   }
 }
+function zstdFile(file) {
+  try {
+    return execFileSync('zstd', ['-dc', file]);
+  } catch {
+    return null; // zstd may be unavailable in a minimal checker
+  }
+}
 
 test('compressed indexes decompress to their plain bytes', { skip: !hasSite }, () => {
   const found = [];
@@ -82,6 +89,93 @@ test('compressed indexes decompress to their plain bytes', { skip: !hasSite }, (
         checked += 1;
       }
     }
+    if (fs.existsSync(`${f}.zst`)) {
+      const back = zstdFile(`${f}.zst`);
+      if (back) {
+        assert.equal(Buffer.compare(back, plain), 0, `${f}.zst != ${f}`);
+        checked += 1;
+      }
+    }
   }
   assert.ok(checked > 0);
+});
+
+test('per-component i18n/cnf/dep11 are present and well-formed', { skip: !hasSite }, () => {
+  const trees = fs.readdirSync(SITE_OUT, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(SITE_OUT, d.name, 'dists')));
+  let suiteRootI18n = 0;
+  let comps = 0;
+  for (const t of trees) {
+    const dists = path.join(SITE_OUT, t.name, 'dists');
+    for (const suite of fs.readdirSync(dists, { withFileTypes: true })
+      .filter((d) => d.isDirectory()).map((d) => d.name)) {
+      const suiteDir = path.join(dists, suite);
+      if (fs.existsSync(path.join(suiteDir, 'i18n'))) suiteRootI18n += 1;
+      for (const comp of fs.readdirSync(suiteDir, { withFileTypes: true })) {
+        if (!comp.isDirectory() || ['i18n', 'by-hash'].includes(comp.name)) continue;
+        const compDir = path.join(suiteDir, comp.name);
+        if (!fs.existsSync(path.join(compDir, 'binary-x86_64')) &&
+            !fs.existsSync(path.join(compDir, 'binary-aarch64'))) continue;
+        comps += 1;
+        const i18n = path.join(compDir, 'i18n');
+        if (fs.existsSync(i18n)) {
+          const tr = fs.readdirSync(i18n).filter((n) => n.startsWith('Translation-') && !n.includes('.'));
+          // Description-md5 is the md5 of the English description and is
+          // identical across language files (Debian semantics): it is the
+          // join key into a Packages stanza, not a hash of the translation.
+          const byMd5 = new Map();
+          for (const name of tr) {
+            const text = fs.readFileSync(path.join(i18n, name), 'utf8');
+            assert.match(text, /^Package: /m, `${name} is not a Translation stanza`);
+            const re = /^Package: (.+)\nDescription-md5: ([0-9a-f]{32})$/gm;
+            for (const m2 of text.matchAll(re)) {
+              const key = m2[1];
+              if (byMd5.has(key) && byMd5.get(key).md5 !== m2[2]) {
+                assert.fail(`${key}: Description-md5 differs between ${byMd5.get(key).file} and ${name}`);
+              }
+              byMd5.set(key, { md5: m2[2], file: name });
+            }
+          }
+        }
+        const dep11 = fs.readdirSync(path.join(compDir, 'dep11'))
+          .find((n) => n.endsWith('.yml.gz'));
+        if (dep11) {
+          const yml = execFileSync('gzip', ['-dc', path.join(compDir, 'dep11', dep11)],
+            { encoding: 'utf8' });
+          assert.match(yml, /^---\nFile: DEP-11\n/, 'DEP-11 header missing');
+          assert.doesNotMatch(yml, /^Type:/m); // empty catalog: no Component entries
+        }
+      }
+    }
+  }
+  assert.ok(comps > 0, 'no component directories with binary-<arch> found');
+  assert.equal(suiteRootI18n, 0, 'i18n must live under a component, not the suite root');
+});
+
+test('cnf Commands-<arch> is a valid c-n-f tag file', { skip: !hasSite }, () => {
+  const trees = fs.readdirSync(SITE_OUT, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(SITE_OUT, d.name, 'dists')));
+  let seen = 0;
+  for (const t of trees) {
+    const dists = path.join(SITE_OUT, t.name, 'dists');
+    for (const suite of fs.readdirSync(dists, { withFileTypes: true })
+      .filter((d) => d.isDirectory()).map((d) => d.name)) {
+      for (const comp of fs.readdirSync(path.join(dists, suite), { withFileTypes: true })) {
+        const cnfDir = path.join(dists, suite, comp.name, 'cnf');
+        if (!comp.isDirectory() || !fs.existsSync(cnfDir)) continue;
+        for (const f of fs.readdirSync(cnfDir).filter((n) => /^Commands-[\w-]+$/.test(n))) {
+          const text = fs.readFileSync(path.join(cnfDir, f), 'utf8');
+          assert.match(text, new RegExp(`^suite: ${suite}$`, 'm'));
+          assert.match(text, new RegExp(`^component: ${comp.name}$`, 'm'));
+          for (const line of text.split('\n')) {
+            if (line.startsWith('commands: ')) {
+              assert.match(line, /^commands: [^,]+(,[^,]+)*$/);
+            }
+          }
+          seen += 1;
+        }
+      }
+    }
+  }
+  assert.ok(seen > 0, 'no cnf Commands-* files found');
 });

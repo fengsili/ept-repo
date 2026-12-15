@@ -145,6 +145,11 @@ src/cli.js:
 - 关系必须规范化：`lua>=5.4` → `lua (>= 5.4)`（apt 拒绝紧凑写法），保留 `:arch`/`[..]`/`<..>`。
 - 每 `binary-<arch>/`、`source/` 各写 `Release`；suite Release 含 MD5Sum+SHA1+SHA256 + Valid-Until。
 - 新增 `Packages.xz`/`Sources.xz`、`Contents-<arch>.gz`。
+- **（已实现，2026-12）apt 对齐补充 4 项**：
+  - `.zst` 兄弟文件：`Packages`/`Sources`/`Contents-<arch>`/`Translation`/`Commands`/`Components` 除 `.gz`/`.xz` 外再出 `.zst`（解压内容与 plain 逐字节相同），同样计入 Release 与 by-hash。`NO_ZST=1` 关闭；`.zst` 失败仅告警跳过。
+  - i18n 位置修正：`Translation-<lang>` 移到 `dists/<suite>/<component>/i18n/`（Debian 布局，apt 取得到），出 `.xz`/`.gz`/`.zst`；套件根 `i18n/` 不再生成。内容为 manifest 的 `description`/`description_<lang>`（无翻译即英文原文，不伪造）。
+  - cnf：`<component>/cnf/Commands-<arch>`（`.gz`/`.xz`/`.zst`），格式为 command-not-found 的 tag 文件（`suite/component/arch` 头 + 每包 `name/version/commands`），命令取自包文件清单中 `usr/bin|usr/sbin|bin|sbin` 下带可执行位的文件 basename，按 command 排序。
+  - dep11：`<component>/dep11/Components-<arch>.yml(.gz/.xz/.zst)`，**无真实 AppStream 数据**，仅生成合法 DEP-11 头的**空目录占位**（不伪造 Component 条目）。
 - **apt 实测要点**：架构名是自定义 `x86_64`/`aarch64`（非 amd64），验证需 `-o APT::Architecture=x86_64 -o APT::Architectures::=x86_64` + `signed-by=<导出keyring>` + `-o APT::Sandbox::User=root`；已实测 `apt-cache policy lua` → Candidate 5.4.7、`gpgv` Good signature。
 
 ---

@@ -1,9 +1,9 @@
 // Suite Release/InRelease and by-hash copies.
 //
 // One Release per channel lists every index file (plain, compressed, JSON
-// siblings, per-directory Releases, i18n) in MD5Sum/SHA1/SHA256 sections; a
-// single signature over it authenticates them all. The date is the current
-// UTC time and Valid-Until is one week out (apt refuses stale indexes).
+// siblings, per-directory Releases, i18n, cnf, dep11) in MD5Sum/SHA1/SHA256
+// sections; a single signature over it authenticates them all. The date is the
+// current UTC time and Valid-Until is one week out (apt refuses stale indexes).
 import fs from 'node:fs';
 import path from 'node:path';
 import { ensureDir, formatGmtDate, formatReleaseDate } from './util.js';

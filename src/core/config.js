@@ -12,6 +12,7 @@
 //   ORIGIN / LABEL / VERSION   Release metadata
 //   NO_BYHASH=1       skip by-hash copies
 //   NO_XZ=1           skip .xz index compression
+//   NO_ZST=1          skip .zst index compression
 //   INDEX_FORMAT      "deb822" (default) or "json"
 //   SIGNING_GNUPGHOME / SIGN_PASSPHRASE / SIGN_UID / SIGN_KEY_ALGO   signing key
 import path from 'node:path';
@@ -100,6 +101,7 @@ export function loadConfig(argv, overrides = {}) {
     version: e('VERSION', '1.0'),
     noByHash: e('NO_BYHASH', '0') === '1',
     noXz: e('NO_XZ', '0') === '1',
+    noZst: e('NO_ZST', '0') === '1',
     indexFormat,
     pkgsDir: path.join(args.src, 'pkgs'),
     gnupgHome: e('SIGNING_GNUPGHOME', path.join(args.src, 'signing', 'gnupg')),

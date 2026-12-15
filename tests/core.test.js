@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { parseArgs } from '../src/core/config.js';
 import { groupPackages, listEntries, walkTree } from '../src/core/emit.js';
-import { gzip, xz } from '../src/core/indexer.js';
+import { gzip, makeEmitter, xz, zstd } from '../src/core/indexer.js';
 import { entryDict, filesFor } from '../src/core/packages.js';
 import { pyJsonText } from '../src/core/util.js';
 
@@ -53,6 +53,46 @@ test('xz compresses and decompresses to the same bytes', () => {
   const x = xz(data);
   const back = execFileSync('xz', ['-dc'], { input: x });
   assert.equal(Buffer.compare(back, data), 0);
+});
+
+test('zstd compresses and decompresses to the same bytes', () => {
+  const data = Buffer.from('package index body\n'.repeat(50));
+  const z = zstd(data);
+  assert.equal(z.subarray(0, 4).toString('hex'), '28b52ffd'); // Zstandard magic
+  const back = execFileSync('zstd', ['-dc'], { input: z });
+  assert.equal(Buffer.compare(back, data), 0);
+});
+
+test('emitIndex writes .gz/.xz/.zst siblings carrying the plain bytes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'emit-'));
+  const written = new Map();
+  const cfg = { noXz: false, noZst: false, log: () => {} };
+  const emit = makeEmitter(cfg, (p, b) => written.set(p, b));
+  const data = Buffer.from('Package: x\nVersion: 1\n\n', 'utf8');
+  const rows = emit(path.join(dir, 'Packages'), data);
+  assert.deepEqual(rows.map((r) => r.name), ['Packages', 'Packages.gz', 'Packages.xz', 'Packages.zst']);
+  const plain = written.get(path.join(dir, 'Packages'));
+  for (const suffix of ['.gz', '.xz', '.zst']) {
+    const buf = written.get(path.join(dir, 'Packages') + suffix);
+    assert.ok(buf && buf.length, `${suffix} was written`);
+    const back = suffix === '.gz'
+      ? execFileSync('gzip', ['-dc'], { input: buf })
+      : suffix === '.xz'
+        ? execFileSync('xz', ['-dc'], { input: buf })
+        : execFileSync('zstd', ['-dc'], { input: buf });
+    assert.equal(Buffer.compare(back, plain), 0, `${suffix} does not decompress to the plain file`);
+  }
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('emitIndex honours NO_ZST / NO_XZ', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'emit-'));
+  const written = new Map();
+  const cfg = { noXz: true, noZst: true, log: () => {} };
+  const emit = makeEmitter(cfg, (p, b) => written.set(p, b));
+  const rows = emit(path.join(dir, 'Packages'), Buffer.from('x\n'));
+  assert.deepEqual(rows.map((r) => r.name), ['Packages', 'Packages.gz']);
+  fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('entryDict derives a stable index entry', () => {
