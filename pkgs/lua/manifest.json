@@ -1,0 +1,24 @@
+{
+  "name": "lua",
+  "version": "5.4.7",
+  "architecture": "any",
+  "priority": "optional",
+  "section": "interpreters",
+  "maintainer": "EwokOS <dev@ewokos.local>",
+  "homepage": "https://www.lua.org",
+  "description": "Lua 5.4 interpreter",
+  "depends": [],
+  "provides": [
+    "lua-interpreter (=5.4.7)"
+  ],
+  "files": [
+    "bin/lua",
+    "usr/share/lua/hello.lua"
+  ],
+  "init": [],
+  "description_zh": "Lua 5.4 解释器",
+  "build_depends": [
+    "binutils"
+  ],
+  "component": "main"
+}

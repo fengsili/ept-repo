@@ -1,0 +1,32 @@
+{
+  "name": "hello",
+  "version": "1.0.0",
+  "architecture": "all",
+  "priority": "optional",
+  "section": "misc",
+  "maintainer": "EwokOS <dev@ewokos.local>",
+  "homepage": "https://github.com/MisaZhu/EwokOS",
+  "description": "sample package needing lua\n a demo of the richer manifest fields",
+  "depends": [
+    "lua>=5.4"
+  ],
+  "recommends": [
+    "lua"
+  ],
+  "suggests": [
+    "lua"
+  ],
+  "files": [
+    "usr/share/hello/readme.txt"
+  ],
+  "init": [],
+  "description_zh": "需要 lua 的示例包",
+  "tag": [
+    "role::program",
+    "purpose::demo"
+  ],
+  "task": [
+    "ewokos-demo"
+  ],
+  "component": "contrib"
+}

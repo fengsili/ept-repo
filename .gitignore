@@ -1,0 +1,20 @@
+# dependencies / build output
+node_modules/
+.nuxt/
+.output/
+dist/
+src/site/data/site-data.json
+
+# generated old-format site artifacts
+site-ready/
+__pycache__/
+*.pyc
+
+# SECRETS: GPG signing keyring / private keys — NEVER commit
+signing/gnupg/
+signing/*.key
+
+# per-package built binary payloads (keep src/ + manifest.json)
+pkgs/*/payload/
+pkgs/*/payload-*/
+dist

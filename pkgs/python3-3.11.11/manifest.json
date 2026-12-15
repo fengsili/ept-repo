@@ -1,0 +1,27 @@
+{
+  "name": "python3",
+  "version": "3.11.11",
+  "architecture": "any",
+  "priority": "optional",
+  "section": "interpreters",
+  "maintainer": "EwokOS <dev@ewokos.local>",
+  "homepage": "https://www.python.org",
+  "description": "CPython 3.11.11 interpreter for EwokOS. Static build per arch with the standard library bundled as usr/lib/python311.zip (zipimported). Runs scripts and one-liners via python3 -c. See the package README for the supported-module list.",
+  "depends": [],
+  "provides": [
+    "python3 (= 3.11.11)",
+    "python3-3.11 (= 3.11.11)"
+  ],
+  "files": [
+    "bin/python3",
+    "usr/lib/python3.11/lib-dynload/.keep",
+    "usr/lib/python3.11/os.py",
+    "usr/lib/python311.zip"
+  ],
+  "init": [],
+  "description_zh": "CPython 3.11.11 \u89e3\u91ca\u5668\uff08\u9759\u6001\u6784\u5efa\uff0c\u6807\u51c6\u5e93\u4ee5 python311.zip \u5185\u7f6e\uff09",
+  "build_depends": [
+    "binutils"
+  ],
+  "component": "main"
+}
