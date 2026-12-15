@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { deb822Desc, entryDeb822, sourcesDeb822 } from './deb822.js';
+import { emitPdiff } from './pdiff.js';
 import { entryDict, filesFor, payloadFor } from './packages.js';
 import { entryOrder, vercmp } from './version.js';
 import { ensureDir, md5, pyJsonText, runCapture, shaFileMulti, sha256 } from './util.js';
@@ -178,6 +179,29 @@ export function writeChannelIndexes(ctx, treeRoot, channel, treeArches) {
       writeBytes(jsonPath, jsonData);
       addFile(jsonPath);
 
+      // apt PDiff: Packages.diff/Index + by-hash patches against the previous
+      // version of this index (diffed from the deb822 `Packages` bytes, which
+      // is what apt fetches and what the series' hashes must match).
+      const diffDir = path.join(idxdir, 'Packages.diff');
+      // The state key scopes the history to one output tree + index identity:
+      // two unrelated repos built with the same state directory must never
+      // diff against each other, and JSON vs deb822 Packages are different
+      // bytes even for the same relative path.
+      const diffKey = `${sha256(path.resolve(treeRoot)).slice(0, 12)}/` +
+        `${path.relative(treeRoot, idxdir).split(path.sep).join('/')}/${plainName}` +
+        `[${cfg.indexFormat}]`;
+      const emittedDiffRows = cfg.noPdiff ? [] : emitPdiff(cfg, writeBytes, {
+        key: diffKey,
+        data: plainData,
+        dir: diffDir,
+        expected,
+      });
+      // Release lists the diff Index (plain + .gz), like Debian; the individual
+      // patch files are referenced from Index's SHA256-Download section and
+      // carry their own by-hash copies, so they are not repeated here.
+      const diffRows = emittedDiffRows.filter((r) => r.name === 'Index' || r.name === 'Index.gz');
+      for (const r of diffRows) addFile(path.join(diffDir, r.name));
+
       cfg.log(`[repo] ${channel}/${comp}/binary-${arch}: ${entries.length} package(s) ` +
         `(${plainName} ${deb822Mode ? 'deb822' : 'json'}, ` +
         `${jsonName}, .gz${cfg.noXz ? '' : '/.xz'}${cfg.noZst ? '' : '/.zst'})`);
@@ -185,7 +209,7 @@ export function writeChannelIndexes(ctx, treeRoot, channel, treeArches) {
 
       const subRel = path.join(idxdir, 'Release');
       emitSubRelease(cfg, writeBytes, subRel, channel, comp, arch,
-        emitIndexRows(plainPath, plainData), jsonName, jsonPath);
+        emitIndexRows(plainPath, plainData).concat(diffRows), jsonName, jsonPath);
       addFile(subRel);
     }
 

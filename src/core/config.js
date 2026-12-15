@@ -13,9 +13,13 @@
 //   NO_BYHASH=1       skip by-hash copies
 //   NO_XZ=1           skip .xz index compression
 //   NO_ZST=1          skip .zst index compression
+//   NO_PDIFF=1        skip Packages.diff/ (apt incremental index diffs)
+//   PDIFF_STATE_DIR   previous-Packages cache (default ~/.cache/ept-repo/pdiff)
+//   PDIFF_TRAILING_W=1  append `w` to patches (ed-complete; apt rred rejects)
 //   INDEX_FORMAT      "deb822" (default) or "json"
 //   SIGNING_GNUPGHOME / SIGN_PASSPHRASE / SIGN_UID / SIGN_KEY_ALGO   signing key
 import path from 'node:path';
+import { defaultPdiffStateDir } from './pdiff.js';
 import { env, splitList } from './util.js';
 
 const USAGE =
@@ -102,6 +106,9 @@ export function loadConfig(argv, overrides = {}) {
     noByHash: e('NO_BYHASH', '0') === '1',
     noXz: e('NO_XZ', '0') === '1',
     noZst: e('NO_ZST', '0') === '1',
+    noPdiff: e('NO_PDIFF', '0') === '1',
+    pdiffTrailingW: e('PDIFF_TRAILING_W', '0') === '1',
+    pdiffStateDir: e('PDIFF_STATE_DIR', defaultPdiffStateDir()),
     indexFormat,
     pkgsDir: path.join(args.src, 'pkgs'),
     gnupgHome: e('SIGNING_GNUPGHOME', path.join(args.src, 'signing', 'gnupg')),

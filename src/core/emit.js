@@ -13,12 +13,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/**
+ * Directories that only carry apt data (no human-facing page). They are kept
+ * out of the site-data tree and the pre-render route list so `nuxt generate`
+ * never writes an index.html inside them. `Packages.diff/` holds PDiff patches
+ * that apt fetches by name from the diff Index; a browsable page there would
+ * be pure noise (and a dead link, since the directory is never rendered).
+ */
+export const NON_BROWSABLE_DIRS = new Set(['Packages.diff']);
+
 /** Read one directory's direct children as listing entries. */
 export function listEntries(dir) {
   const out = [];
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
     const fp = path.join(dir, ent.name);
     if (ent.isDirectory()) {
+      // Data-only directories are invisible to the rendered site: no listing
+      // entry (which would link to a page that is never generated) and no
+      // route. The files themselves stay in the output tree untouched.
+      if (NON_BROWSABLE_DIRS.has(ent.name)) continue;
       let mt = null;
       try {
         mt = fs.statSync(fp).mtimeMs / 1000;
@@ -56,7 +69,9 @@ export function walkTree(root, prefix) {
     dirs[rel] = listEntries(abs);
     routes.push(rel ? `${baseUrl}/${rel}/` : `${baseUrl}/`);
     for (const ent of fs.readdirSync(abs, { withFileTypes: true })) {
-      if (!ent.isDirectory()) continue;
+      // Do not descend into data-only directories (e.g. Packages.diff and all
+      // of its by-hash subdirectories): they get no route, hence no index.html.
+      if (!ent.isDirectory() || NON_BROWSABLE_DIRS.has(ent.name)) continue;
       const childRel = rel ? `${rel}/${ent.name}` : ent.name;
       visit(path.join(abs, ent.name), childRel);
     }

@@ -6,7 +6,8 @@
 #
 # Env (all optional): REPO_BASE, EOP_BUILD, ARCHES, CHANNELS, COMPONENTS,
 #   DEFAULT_COMPONENT, ORIGIN/LABEL/VERSION, NO_BYHASH=1, INDEX_FORMAT=deb822|json,
-#   NO_XZ=1, SIGNING_GNUPGHOME, SIGN_PASSPHRASE, SIGN_UID, SIGN_KEY_ALGO.
+#   NO_XZ=1, NO_PDIFF=1, PDIFF_STATE_DIR, SIGNING_GNUPGHOME, SIGN_PASSPHRASE,
+#   SIGN_UID, SIGN_KEY_ALGO.
 # Example — x86_64 + aarch64, split-arch layout:
 #   REPO_BASE=https://eop.eworkos.cc EOP_BUILD=/path/to/eop-build ARCHES="x86_64 aarch64" \
 #   sh make-repo.sh . /tmp/public --split-arch

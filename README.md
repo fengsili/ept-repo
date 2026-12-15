@@ -58,10 +58,15 @@ ept-repo <src-dir> <out-dir> [--split-arch] [--layout=split|flat] [--incremental
 环境变量（默认值）：`REPO_BASE`(http://localhost:8080) `EOP_BUILD`(eop-build)
 `ARCHES`(x86_64) `CHANNELS`(stable) `COMPONENTS`(main) `DEFAULT_COMPONENT` `ORIGIN`
 `LABEL` `VERSION` `NO_BYHASH` `INDEX_FORMAT`(deb822|json) `NO_XZ` `NO_ZST`
-`SIGNING_GNUPGHOME` `SIGN_PASSPHRASE` `SIGN_UID` `SIGN_KEY_ALGO`。
+`NO_PDIFF` `PDIFF_STATE_DIR` `SIGNING_GNUPGHOME` `SIGN_PASSPHRASE` `SIGN_UID`
+`SIGN_KEY_ALGO`。
 
 - 索引双写：`Packages`（deb822，给 apt）+ `Packages.json`（给现有 ept）。`INDEX_FORMAT=json`
   可切回「Packages 为 JSON、deb822 另存 `.deb822`」的旧兼容布局。
+- apt PDiff：`binary-<arch>/Packages` 变化时生成 `Packages.diff/`（`Index` + `Index.gz`
+  + `Patch-<from8>-<to8>.gz/.patch` + `by-hash/SHA256/`），并登记进每-arch 与 suite
+  `Release`。上一版 `Packages` 缓存在 `PDIFF_STATE_DIR`（默认
+  `~/.cache/ept-repo/pdiff`），首次构建/内容未变时不生成补丁；`NO_PDIFF=1` 关闭。
 
 ## 目录结构
 

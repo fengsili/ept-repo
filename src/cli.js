@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBuilder } from './core/build.js';
 import { ConfigError, loadConfig } from './core/config.js';
-import { writeSiteData, groupPackages } from './core/emit.js';
+import { writeSiteData, groupPackages, NON_BROWSABLE_DIRS } from './core/emit.js';
 import { makeEmitter, writeChannelIndexes } from './core/indexer.js';
 import { makeInstalledSize, discoverPackages } from './core/packages.js';
 import { exportPublicKey, keyFingerprint, signRelease, configureGpg } from './core/signing.js';
@@ -319,18 +319,38 @@ function mergeSite(cfg, out, treeSpecs, routes) {
 
 /** Remove files under dists/pool not in `expected` (incremental only). */
 function pruneStale(treeRoot, expected, out, log) {
-  const pruneDir = (dir) => {
+  // Directories that still own at least one expected file (and all their
+  // ancestors) must survive the sweep; everything else — including a
+  // Packages.diff/ whose patches were all retired, or an emptied binary dir —
+  // is removed with its generated index.html pages.
+  const keepDirs = new Set();
+  for (const f of expected) {
+    let d = path.dirname(f);
+    while (d && !keepDirs.has(d)) {
+      keepDirs.add(d);
+      d = path.dirname(d);
+    }
+  }
+  const pruneDir = (dir, root, parentDataOnly = false) => {
     if (!fs.existsSync(dir)) return;
+    // Inside a data-only directory (Packages.diff and any depth below it) the
+    // rendered page a previous build may have left behind is never expected.
+    const dataOnly = !root &&
+      (parentDataOnly || NON_BROWSABLE_DIRS.has(path.basename(dir)));
+    if (!root && !keepDirs.has(path.resolve(dir)) && !dataOnly) {
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+        log(`[repo] prune ${path.relative(out, dir)}/`);
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       const fp = path.join(dir, ent.name);
       if (ent.isDirectory()) {
-        pruneDir(fp);
-        try {
-          if (!fs.readdirSync(fp).length) fs.rmdirSync(fp);
-        } catch {
-          /* ignore */
-        }
-      } else if (ent.name !== 'index.html') {
+        pruneDir(fp, false, dataOnly);
+      } else if (ent.name !== 'index.html' || dataOnly) {
         if (!expected.has(path.resolve(fp))) {
           try {
             fs.rmSync(fp);
@@ -342,8 +362,8 @@ function pruneStale(treeRoot, expected, out, log) {
       }
     }
   };
-  pruneDir(path.join(treeRoot, 'dists'));
-  pruneDir(path.join(treeRoot, 'pool'));
+  pruneDir(path.join(treeRoot, 'dists'), true);
+  pruneDir(path.join(treeRoot, 'pool'), true);
 }
 
 try {
